@@ -14,21 +14,20 @@ function initNavbar(): void {
   window.addEventListener('scroll', onScroll, { passive: true })
   onScroll()
 
+  const setMenuOpen = (open: boolean): void => {
+    toggle.setAttribute('aria-expanded', String(open))
+    toggle.setAttribute('aria-label', open ? 'Fechar menu' : 'Abrir menu')
+    menu.classList.toggle('is-open', open)
+    navbar.classList.toggle('navbar--menu-open', open)
+    document.body.style.overflow = open ? 'hidden' : ''
+  }
+
   toggle.addEventListener('click', () => {
-    const isOpen = toggle.getAttribute('aria-expanded') === 'true'
-    toggle.setAttribute('aria-expanded', String(!isOpen))
-    toggle.setAttribute('aria-label', isOpen ? 'Abrir menu' : 'Fechar menu')
-    menu.classList.toggle('is-open', !isOpen)
-    document.body.style.overflow = isOpen ? '' : 'hidden'
+    setMenuOpen(toggle.getAttribute('aria-expanded') !== 'true')
   })
 
   menu.querySelectorAll('a').forEach((link) => {
-    link.addEventListener('click', () => {
-      toggle.setAttribute('aria-expanded', 'false')
-      toggle.setAttribute('aria-label', 'Abrir menu')
-      menu.classList.remove('is-open')
-      document.body.style.overflow = ''
-    })
+    link.addEventListener('click', () => setMenuOpen(false))
   })
 }
 
@@ -114,6 +113,66 @@ function initParallax(): void {
   )
 }
 
+function initStatCounters(): void {
+  const stats = document.querySelector('.about__stats')
+  if (!stats) return
+
+  const values = stats.querySelectorAll<HTMLElement>('[data-count-to]')
+  if (!values.length) return
+
+  const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+  const setFinalValues = (): void => {
+    values.forEach((el) => {
+      const target = Number(el.dataset.countTo)
+      const suffix = el.dataset.suffix ?? ''
+      el.textContent = `${target}${suffix}`
+    })
+  }
+
+  if (prefersReduced) {
+    setFinalValues()
+    return
+  }
+
+  const easeOutQuart = (t: number): number => 1 - (1 - t) ** 4
+
+  const animateValue = (el: HTMLElement, target: number, suffix: string, duration: number): void => {
+    const start = performance.now()
+
+    const tick = (now: number): void => {
+      const progress = Math.min((now - start) / duration, 1)
+      const current = Math.round(target * easeOutQuart(progress))
+      el.textContent = `${current}${suffix}`
+      if (progress < 1) requestAnimationFrame(tick)
+    }
+
+    requestAnimationFrame(tick)
+  }
+
+  let started = false
+
+  const observer = new IntersectionObserver(
+    (entries) => {
+      entries.forEach((entry) => {
+        if (!entry.isIntersecting || started) return
+        started = true
+
+        values.forEach((el, index) => {
+          const target = Number(el.dataset.countTo)
+          const suffix = el.dataset.suffix ?? ''
+          window.setTimeout(() => animateValue(el, target, suffix, 1600), index * 120)
+        })
+
+        observer.disconnect()
+      })
+    },
+    { threshold: 0.35 },
+  )
+
+  observer.observe(stats)
+}
+
 function initSmoothAnchors(): void {
   document.querySelectorAll('a[href^="#"]').forEach((anchor) => {
     anchor.addEventListener('click', (e) => {
@@ -195,6 +254,7 @@ function initActiveNav(): void {
 document.addEventListener('DOMContentLoaded', () => {
   initNavbar()
   initScrollReveal()
+  initStatCounters()
   initParallax()
   initSmoothAnchors()
   initVideoPlayer()
